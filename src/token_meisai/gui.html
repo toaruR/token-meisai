@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>token-meisai</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --wash: rgba(11,11,11,.05); --ring: rgba(11,11,11,.10); --focus: #257de0;
+  --c0: #00b894; --c1: #f47230; --c2: #257de0; --c3: #f2a600; --c4: #ee7fac; --c5: #008a17; --c6: #a8a8a8;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+    --grid: #303030; --axis: #474747; --wash: rgba(255,255,255,.07); --ring: rgba(255,255,255,.10); --focus: #338ced;
+    --c0: #00a888; --c1: #e76624; --c2: #338ced; --c3: #d28e05; --c4: #e24d8b; --c5: #0aac23; --c6: #7a7a7a;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink);
+  font: 14px/1.6 system-ui, -apple-system, "Segoe UI", "Yu Gothic UI", "Hiragino Sans", sans-serif; }
+main { max-width: 1120px; margin: 0 auto; padding: 24px 20px 64px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 16px; }
+h1 { font-size: 20px; margin: 0; }
+h2 { font-size: 15px; margin: 0; }
+.note { color: var(--ink-2); font-size: 12px; margin: 0; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.filters { margin-bottom: 20px; }
+label { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: 12px; }
+select, input, button { font: inherit; font-size: 13px; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--axis); border-radius: 6px; padding: 4px 8px; min-height: 32px; }
+select { max-width: 170px; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.group { display: inline-flex; }
+.group button { border-radius: 0; margin-left: -1px; }
+.group button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+.group button:last-child { border-radius: 0 6px 6px 0; }
+.group button[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.stat, section { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; }
+.stat { padding: 12px 16px; }
+.stat b { display: block; font-size: 24px; font-weight: 600; line-height: 1.3; }
+.stat span { color: var(--ink-2); font-size: 12px; }
+section { padding: 16px 20px 20px; margin-bottom: 16px; }
+.head { justify-content: space-between; margin-bottom: 12px; }
+.legend { gap: 4px 16px; margin: 0 0 12px; padding: 0; list-style: none; font-size: 12px; color: var(--ink-2); }
+.legend li { display: flex; align-items: center; gap: 6px; }
+.key { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+#plot { position: relative; height: 240px; margin: 8px 0 26px 48px; border-bottom: 1px solid var(--axis); }
+.tick { position: absolute; left: 0; right: 0; border-top: 1px solid var(--grid); }
+.tick span { position: absolute; right: 100%; top: -10px; padding-right: 8px; color: var(--ink-2); font-size: 11px;
+  font-variant-numeric: tabular-nums; white-space: nowrap; }
+#bars { position: absolute; inset: 0; display: flex; }
+.col { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column-reverse; align-items: center; position: relative; }
+.col.on { background: var(--wash); }
+.col i { display: block; width: 72%; max-width: 28px; flex: none; }
+.col i:last-of-type { border-radius: 4px 4px 0 0; }
+.col i.gap { border-bottom: 2px solid var(--surface); }
+.col em { position: absolute; top: 100%; margin-top: 4px; font: 11px system-ui, sans-serif; color: var(--ink-2); white-space: nowrap; }
+#tip { position: fixed; z-index: 9; pointer-events: none; background: var(--surface); border: 1px solid var(--axis);
+  border-radius: 8px; padding: 8px 12px; box-shadow: 0 4px 16px rgba(0,0,0,.18); font-size: 12px; min-width: 170px; }
+#tip div { display: flex; align-items: center; gap: 8px; }
+#tip b { margin-left: auto; padding-left: 16px; font-variant-numeric: tabular-nums; }
+#tip u { width: 12px; height: 3px; border-radius: 2px; flex: none; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: right; font-weight: 500; color: var(--ink-2); font-size: 12px; white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th, td { padding: 5px 8px; border-bottom: 1px solid var(--grid); }
+td { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr.total td { font-weight: 600; border-bottom: 0; }
+td:first-child { min-width: 210px; }
+#trend-table td:first-child { min-width: 0; }
+td.bar { width: 24%; min-width: 110px; }
+.track { display: flex; height: 12px; }
+.track i { display: block; height: 100%; min-width: 1px; }
+.track i + i { border-left: 2px solid var(--surface); }
+.track i:last-child { border-radius: 0 4px 4px 0; }
+.name { display: flex; align-items: center; gap: 8px; }
+.name button { all: unset; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+.name button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+.name .mark { width: 12px; color: var(--ink-2); }
+.work { white-space: normal; overflow-wrap: anywhere; }
+.path { display: block; color: var(--ink-2); font-size: 11px; white-space: normal; overflow-wrap: anywhere; }
+#accuracy { margin: 4px 0 12px; }
+#accuracy span { display: block; }
+details { margin-top: 8px; }
+summary { cursor: pointer; color: var(--ink-2); font-size: 12px; }
+.empty { padding: 32px 0; text-align: center; color: var(--ink-2); }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+<header><h1>トークンの明細</h1><p class="note" id="created"></p></header>
+
+<div class="row filters">
+  <div class="group" id="presets" role="group" aria-label="期間">
+    <button data-days="7">7日</button><button data-days="30">30日</button><button data-days="90">90日</button><button data-days="0">全期間</button>
+  </div>
+  <label>開始 <input type="date" id="since"></label>
+  <label>終了 <input type="date" id="until"></label>
+  <label>プロジェクト <select id="project"></select></label>
+  <label>道具 <select id="source"></select></label>
+  <label>見る量 <select id="measure">
+    <option value="work">作業分</option><option value="reload">積み直し</option>
+    <option value="reread">再読込</option><option value="total">総量</option>
+  </select></label>
+</div>
+
+<div class="stats" id="stats"></div>
+
+<section>
+  <div class="row head"><h2 id="trend-title"></h2>
+    <div class="row">
+      <div class="group" id="unit" role="group" aria-label="まとめ方"><button data-value="day">日</button><button data-value="week">週</button><button data-value="month">月</button></div>
+      <div class="group" id="mode" role="group" aria-label="表し方"><button data-value="amount">量</button><button data-value="share">割合</button></div>
+    </div>
+  </div>
+  <ul class="row legend" id="legend"></ul>
+  <div id="plot" tabindex="0" role="group" aria-label="推移のグラフ。左右の矢印キーで値を読めます"><div id="grid"></div><div id="bars"></div></div>
+  <details><summary>表で見る</summary><div class="scroll"><table id="trend-table"></table></div></details>
+</section>
+
+<section>
+  <div class="row head"><h2>何のために、何をしたか</h2><p class="note">行を押すと内訳が開きます</p></div>
+  <p class="note" id="accuracy"></p>
+  <div class="scroll"><table id="tree"></table></div>
+</section>
+
+<section>
+  <div class="row head"><h2>プロジェクト別</h2><p class="note">名前を押すと、そのプロジェクトに絞り込みます</p></div>
+  <div class="scroll"><table id="projects"></table></div>
+  <button id="more" hidden></button>
+</section>
+
+<p class="note">作業分: 入力、出力、通常のキャッシュ作成。積み直し: 会話の開始時や再開時に文脈を読み込み直した量。再読込: キャッシュから読んだ量。</p>
+<p class="note">この端末のClaude Code、Codex、Antigravityの記録を数えています。CodexとAntigravityはキャッシュ作成を記録しないので、作業分と積み直しの分け方は推定です。「目的をLLMで判定」に入らない分の目的は、規則による推測です。目的の判定に使った量は含みません。</p>
+</main>
+<div id="tip" hidden></div>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById("data").textContent);
+const $ = id => document.getElementById(id);
+const [DAY, PROJECT, PURPOSE, ACTION, WORK, METHOD, SOURCE, COUNT, W, RELOAD, REREAD] = Array(11).keys();
+const MEASURES = {
+  work: ["作業分", r => r[W]], reload: ["積み直し", r => r[RELOAD]],
+  reread: ["再読込", r => r[REREAD]], total: ["総量", r => r[W] + r[RELOAD] + r[REREAD]],
+};
+// 色は目的ごとに固定。重ねる順は、隣り合う色を見分けやすい並びにする。
+const ORDER = ["実装・修正", "仕様・設計", "調査", "文書", "運用", "管理", "未分類"].map(n => D.purposes.indexOf(n));
+const COLOR = {"実装・修正": 2, "仕様・設計": 1, "調査": 0, "文書": 3, "運用": 4, "管理": 5, "未分類": 6};
+const color = p => `var(--c${COLOR[D.purposes[p]]})`;
+const TOP = 10;
+const days = D.rows.map(r => r[DAY]).filter(d => /^\d/.test(d)).sort();
+const state = { since: "", until: "", days: 0, project: "", source: "", measure: "work", unit: null, mode: "amount", open: new Set(), all: false };
+
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) key in node ? node[key] = value : node.setAttribute(key, value);
+  node.append(...children);
+  return node;
+}
+function short(n) {
+  if (n >= 999950) return (n / 1e6).toLocaleString("ja", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + "M";
+  return n >= 1000 ? (n / 1000).toFixed(1) + "K" : String(Math.round(n));
+}
+const percent = (n, all) => all ? (n / all * 100).toFixed(n && n / all < .1 ? 1 : 0) + "%" : "-";
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const parse = s => new Date(s + "T00:00:00");
+function shift(day, n) { const d = parse(day); d.setDate(d.getDate() + n); return iso(d); }
+function group(rows, key) {
+  const map = new Map();
+  for (const r of rows) { const k = key(r); map.has(k) ? map.get(k).push(r) : map.set(k, [r]); }
+  return map;
+}
+const sum = (rows, f) => rows.reduce((n, r) => n + f(r), 0);
+
+function range() {
+  return [state.since || days[0] || iso(new Date()), state.until || days.at(-1) || iso(new Date())];
+}
+function autoUnit() {
+  const [a, b] = range(), n = (parse(b) - parse(a)) / 864e5;
+  return n <= 45 ? "day" : n <= 210 ? "week" : "month";
+}
+function bucket(day, unit) {
+  if (unit === "month") return day.slice(0, 7);
+  return unit === "week" ? shift(day, -((parse(day).getDay() + 6) % 7)) : day;
+}
+
+function render() {
+  const get = MEASURES[state.measure][1];
+  const dated = D.rows.filter(r => (!state.since || r[DAY] >= state.since) && (!state.until || r[DAY] <= state.until)
+    && (state.source === "" || r[SOURCE] === Number(state.source)));
+  const rows = dated.filter(r => state.project === "" || r[PROJECT] === Number(state.project));
+  for (const b of $("presets").children) b.setAttribute("aria-pressed", String(Number(b.dataset.days) === state.days));
+  $("since").value = state.since; $("until").value = state.until; $("project").value = state.project; $("source").value = state.source;
+  stats(rows);
+  accuracy();
+  trend(rows, get);
+  tree(rows, get);
+  projects(dated, get);
+}
+
+function stats(rows) {
+  const work = sum(rows, r => r[W]);
+  const judged = sum(rows, r => r[METHOD] ? r[W] : 0);
+  const cards = [...["work", "reload", "reread", "total"].map(k => [MEASURES[k][0], short(sum(rows, MEASURES[k][1]))]),
+    ["応答", sum(rows, r => r[COUNT]).toLocaleString("ja")], ["目的をLLMで判定", percent(judged, work)]];
+  $("stats").replaceChildren(...cards.map(([name, value]) => el("div", { className: "stat" }, el("span", {}, name), el("b", {}, value))));
+}
+
+function accuracy() {
+  const shown = D.sources.map((name, i) => [name, D.accuracy[i]]).filter((_, i) => state.source === "" || i === Number(state.source));
+  const rate = (n, all) => Math.round(n / all * 100) + "%";
+  $("accuracy").replaceChildren(
+    "割合は大まかな傾向です。数ポイントの差は比べないでください。人が付けた目的との一致率:",
+    ...shown.map(([name, measured]) => {
+      if (!measured) return el("span", {}, `${name}: 未測定(LLMの判定はまだなく、すべて規則の推測)`);
+      const [llm, rule, all, [low, high]] = measured;
+      return el("span", {}, `${name}: LLMの判定 ${rate(llm, all)}(${llm}/${all}件、誤差込みで${low}〜${high}%)、規則の推測 ${rate(rule, all)}`);
+    }));
+}
+
+// --- 推移 ---
+let columns = [], active = -1;
+function trend(rows, get) {
+  const unit = state.unit || autoUnit();
+  for (const b of $("unit").children) b.setAttribute("aria-pressed", String(b.dataset.value === unit));
+  for (const b of $("mode").children) b.setAttribute("aria-pressed", String(b.dataset.value === state.mode));
+  $("trend-title").textContent = `${MEASURES[state.measure][0]}の推移`;
+  const used = ORDER.filter(p => rows.some(r => r[PURPOSE] === p));
+  $("legend").replaceChildren(...used.map(p => {
+    const key = el("span", { className: "key" }); key.style.background = color(p);
+    return el("li", {}, key, D.purposes[p]);
+  }));
+  const [from, to] = range(), groups = group(rows, r => bucket(r[DAY], unit));
+  columns = [];
+  for (let day = bucket(from, unit); day <= to; ) {  // 使わなかった日も空けて並べる
+    const list = groups.get(day) || [];
+    columns.push({ day, values: used.map(p => [p, sum(list.filter(r => r[PURPOSE] === p), get)]), total: sum(list, get) });
+    if (unit === "month") { const d = parse(day + "-01"); d.setMonth(d.getMonth() + 1); day = iso(d).slice(0, 7); }
+    else day = shift(day, unit === "week" ? 7 : 1);
+  }
+  const share = state.mode === "share", height = $("plot").clientHeight - 1;
+  const [max, step] = share ? [100, 25] : nice(Math.max(0, ...columns.map(c => c.total)));
+  $("grid").replaceChildren();
+  for (let v = 0; v <= max + step / 2; v += step) {
+    const tick = el("div", { className: "tick" }, el("span", {}, share ? v + "%" : short(v)));
+    tick.style.bottom = v / max * 100 + "%";
+    $("grid").append(tick);
+  }
+  const every = Math.ceil(columns.length / Math.max(1, Math.floor($("plot").clientWidth / 56)));
+  $("bars").replaceChildren(...columns.map((c, i) => {
+    const col = el("div", { className: "col" });
+    let first = true;
+    for (const [p, v] of c.values) {
+      if (!v) continue;
+      const h = v / (share ? c.total : max) * height, part = el("i");
+      part.style.height = h + "px"; part.style.background = color(p);
+      if (!first && h > 4) part.className = "gap";
+      first = false;
+      col.append(part);
+    }
+    if (i % every === 0) col.append(el("em", {}, label(c.day, unit)));
+    col.addEventListener("pointermove", e => { point(i); place(e.clientX, e.clientY); });
+    return col;
+  }));
+  active = -1; $("tip").hidden = true;
+  $("trend-table").replaceChildren(
+    el("tr", {}, ...["期間", ...used.map(p => D.purposes[p]), "合計"].map(t => el("th", { scope: "col" }, t))),
+    ...columns.filter(c => c.total).map(c => el("tr", {}, el("td", {}, label(c.day, unit, true)),
+      ...c.values.map(([, v]) => el("td", {}, share ? percent(v, c.total) : short(v))), el("td", {}, short(c.total)))));
+}
+function nice(top) {
+  if (!top) return [1, 1];
+  const raw = top / 4, base = 10 ** Math.floor(Math.log10(raw));
+  const step = Math.max(1, [1, 2, 2.5, 5, 10].find(m => m * base >= raw) * base);
+  return [Math.ceil(top / step) * step, step];
+}
+function label(day, unit, long) {
+  if (unit === "month") return long ? day : `${Number(day.slice(5))}月`;
+  const text = `${Number(day.slice(5, 7))}/${Number(day.slice(8))}`;
+  return long ? day + (unit === "week" ? " からの週" : "") : text + (unit === "week" ? "〜" : "");
+}
+function point(i) {
+  active = i;
+  [...$("bars").children].forEach((c, n) => c.classList.toggle("on", n === i));
+  const c = columns[i];
+  $("tip").replaceChildren(el("div", {}, label(c.day, state.unit || autoUnit(), true), el("b", {}, short(c.total))),
+    ...c.values.filter(v => v[1]).reverse().map(([p, v]) => {
+      const key = el("u"); key.style.background = color(p);
+      return el("div", {}, key, D.purposes[p], el("b", {}, `${short(v)}  ${percent(v, c.total)}`));
+    }));
+  $("tip").hidden = false;
+}
+function place(x, y) {
+  const box = $("tip").getBoundingClientRect();
+  $("tip").style.left = Math.max(8, x + 16 + box.width > innerWidth ? x - box.width - 16 : x + 16) + "px";
+  $("tip").style.top = Math.max(8, Math.min(y + 16, innerHeight - box.height - 8)) + "px";
+}
+function leave() { active = -1; $("tip").hidden = true; for (const c of $("bars").children) c.classList.remove("on"); }
+$("plot").addEventListener("pointerleave", leave);
+$("plot").addEventListener("blur", leave);
+$("plot").addEventListener("keydown", e => {
+  const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+  if (!step || !columns.length) return;
+  e.preventDefault();
+  point(active < 0 ? (step > 0 ? 0 : columns.length - 1) : Math.min(columns.length - 1, Math.max(0, active + step)));
+  const box = $("bars").children[active].getBoundingClientRect();
+  place(box.left + box.width / 2, box.top + 40);
+});
+
+// --- 表 ---
+const HEAD = ["割合", "作業分", "積み直し", "再読込", "総量", "応答"];
+function header(first) {
+  return el("tr", {}, el("th", { scope: "col" }, first), el("th", { "aria-hidden": "true" }), ...HEAD.map(t => el("th", { scope: "col" }, t)));
+}
+function numbers(rows, get, all) {
+  return [percent(sum(rows, get), all), ...["work", "reload", "reread", "total"].map(k => short(sum(rows, MEASURES[k][1]))),
+    sum(rows, r => r[COUNT]).toLocaleString("ja")].map(t => el("td", {}, t));
+}
+function bar(parts, max) {
+  const track = el("div", { className: "track" });
+  for (const [p, v] of parts) if (v) {
+    const i = el("i", { title: `${D.purposes[p]} ${short(v)}` });
+    i.style.width = v / max * 100 + "%"; i.style.background = color(p);
+    track.append(i);
+  }
+  return el("td", { className: "bar" }, track);
+}
+const ranked = (map, get) => [...map].map(([k, list]) => [k, list, sum(list, get)]).sort((a, b) => b[2] - a[2] || b[1].length - a[1].length);
+
+function tree(rows, get) {
+  if (!rows.length) return $("tree").replaceChildren(el("tr", {}, el("td", { className: "empty" }, "この条件の記録はありません")));
+  const all = sum(rows, get), out = [header("目的 / したこと / 作業")];
+  const unknown = D.purposes.indexOf(D.unknown);
+  const tops = ranked(group(rows, r => r[PURPOSE]), get).sort((a, b) => (a[0] === unknown) - (b[0] === unknown));
+  const max = Math.max(1, ...tops.map(t => t[2]));
+  const line = (level, id, text, list, value, p, note) => {
+    const open = state.open.has(id), name = el("div", { className: "name" });
+    name.style.paddingLeft = level * 22 + "px";
+    if (id) {
+      const button = el("button", { type: "button" }, el("span", { className: "mark" }, open ? "▾" : "▸"));
+      button.setAttribute("aria-expanded", String(open));
+      button.dataset.id = id;
+      if (!level) { const key = el("span", { className: "key" }); key.style.background = color(p); button.append(key); }
+      button.append(text);
+      button.onclick = () => {
+        open ? state.open.delete(id) : state.open.add(id);
+        tree(rows, get);
+        [...$("tree").querySelectorAll("button")].find(b => b.dataset.id === id)?.focus();
+      };
+      name.append(button);
+    } else name.append(el("span", { className: "work" }, text, ...(note ? [el("span", { className: "path" }, note)] : [])));
+    out.push(el("tr", {}, el("td", {}, name), bar([[p, value]], max), ...numbers(list, get, all)));
+    return open;
+  };
+  for (const [p, list, value] of tops) {
+    if (!line(0, `${p}`, D.purposes[p], list, value, p)) continue;
+    for (const [a, inner, v] of ranked(group(list, r => r[ACTION]), get)) {
+      if (!line(1, `${p}/${a}`, D.actions[a], inner, v, p)) continue;
+      const works = ranked(group(inner, r => r[WORK] + "/" + r[PROJECT]), get);
+      for (const [, some, n] of works.slice(0, TOP))
+        line(2, "", D.works[some[0][WORK]], some, n, p, state.project === "" ? D.projects[some[0][PROJECT]].name : "");
+      const rest = works.slice(TOP);
+      if (rest.length) line(2, "", `ほか${rest.length}件`, rest.flatMap(w => w[1]), sum(rest, w => w[2]), p);
+    }
+  }
+  const last = el("tr", { className: "total" }, el("td", {}, "合計"), el("td"), ...numbers(rows, get, all));
+  $("tree").replaceChildren(...out, last);
+}
+
+function projects(rows, get) {
+  const all = sum(rows, get), list = ranked(group(rows, r => r[PROJECT]), get);
+  const max = Math.max(1, ...list.map(p => p[2])), shown = state.all ? list : list.slice(0, TOP);
+  $("projects").replaceChildren(header("プロジェクト"), ...shown.map(([id, inner]) => {
+    const button = el("button", { type: "button" }, D.projects[id].name);
+    const chosen = state.project === String(id);
+    button.setAttribute("aria-pressed", String(chosen));
+    if (chosen) button.style.fontWeight = "600";
+    button.onclick = () => { state.project = chosen ? "" : String(id); render(); scrollTo({ top: 0 }); };
+    const parts = ORDER.map(p => [p, sum(inner.filter(r => r[PURPOSE] === p), get)]);
+    return el("tr", {}, el("td", {}, el("div", { className: "name" }, button), el("span", { className: "path" }, D.projects[id].root)),
+      bar(parts, max), ...numbers(inner, get, all));
+  }));
+  $("more").hidden = list.length <= TOP;
+  $("more").textContent = state.all ? "上位だけを表示" : `ほか${list.length - TOP}件も表示`;
+}
+
+// --- 操作 ---
+function preset(n) {
+  state.days = n; state.until = "";
+  state.since = n ? shift(iso(new Date()), 1 - n) : "";
+  if (n) state.until = iso(new Date());
+  state.unit = null; render();
+}
+$("presets").onclick = e => e.target.dataset.days && preset(Number(e.target.dataset.days));
+for (const id of ["since", "until"]) $(id).onchange = e => { state[id] = e.target.value; state.days = -1; state.unit = null; render(); };
+$("project").onchange = e => { state.project = e.target.value; render(); };
+$("source").onchange = e => { state.source = e.target.value; render(); };
+$("measure").onchange = e => { state.measure = e.target.value; render(); };
+$("unit").onclick = e => { if (e.target.dataset.value) { state.unit = e.target.dataset.value; render(); } };
+$("mode").onclick = e => { if (e.target.dataset.value) { state.mode = e.target.dataset.value; render(); } };
+$("more").onclick = () => { state.all = !state.all; render(); };
+let width = innerWidth;
+addEventListener("resize", () => { if (innerWidth !== width) { width = innerWidth; render(); } });
+
+$("created").textContent = `${D.created} 時点。最新にするには meisai gui をもう一度実行します`;
+$("project").append(el("option", { value: "" }, "すべて"), ...D.projects.map((p, i) => [p, i])
+  .sort((a, b) => a[0].name.localeCompare(b[0].name, "ja")).map(([p, i]) => el("option", { value: String(i), title: p.root }, p.name)));
+$("source").append(el("option", { value: "" }, "すべて"), ...D.sources.map((name, i) => el("option", { value: String(i) }, name)));
+preset(30);
+</script>
+</body>
+</html>
